@@ -4,6 +4,7 @@
 # 历史备份与构建产物
 backups/
 *.crx
+!release/countdown-timer.crx
 *.zip
 
 # 依赖目录

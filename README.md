@@ -7,11 +7,11 @@
 
 ## 截图
 
-### 网页版截图（单文件 `倒计时.html`）
+### 倒计时（单文件版）截图
 
 内置 1/3/6 分钟三个计时器：第一项运行中（黄色指示灯）、选中行描绿边。
 
-![单文件网页版](docs/screenshots/00-web-version.png)
+![倒计时（单文件版）](docs/screenshots/00-web-version.png)
 
 ### 扩展版截图（Chrome 扩展）
 
@@ -32,16 +32,16 @@
 ### Chrome 扩展版
 
 1. 打开 `chrome://extensions`，开启「开发者模式」。
-2. 点击「加载已解压的扩展程序」，选择 `发布版/扩展版/` 目录（发布构建，推荐）。
+2. 将 `release/countdown-timer.crx` 拖到扩展管理页面安装（非商店 CRX 需要开发者模式）。
 3. 在任意普通网页按 `Shift+C` 呼出面板；`chrome://` 页面、新标签页请用扩展图标或浏览器级备用键 `Ctrl+Shift+K`。
 
-根目录的 `扩展版/` 是开发版（`CDX_DEV_MODE = true`，选项页含 DCC）；`发布版/扩展版/` 由 `tools/build-release.js` 构建，已剔除调试入口。
+`release/countdown-timer.crx` 是已打包的发布版（v1.3.4），由 `tools/build-release.js` 构建后经 Chrome 打包，已剔除调试入口；根目录 `扩展版/` 是开发版（`CDX_DEV_MODE = true`，选项页含 DCC）。
 
-### 单文件网页版
+### 倒计时（单文件版）
 
-双击 `发布版/倒计时.html`（或根目录 `倒计时.html`，内容相同）即可在浏览器（含手机浏览器）打开，无需安装、可离线使用。
+双击 `release/倒计时（单文件版）.html`（或根目录同名文件，内容相同）即可在浏览器（含手机浏览器）打开，无需安装、可离线使用。
 
-## 单文件网页版说明
+## 倒计时（单文件版）说明
 
 - 支持添加多个倒计时同时运行；每行含名称、时间显示、开始 / 暂停、重置、删除按钮。
 - 左侧指示灯：灰色未开始、黄色运行中或暂停、红色已到点。
@@ -111,14 +111,13 @@
 
 ```text
 .
-├── 发布版/                   可直接使用的交付版本
-│   ├── 倒计时.html          单文件网页版（发布副本）
-│   ├── 扩展版/              发布构建扩展（无调试入口）
-│   └── README.md            发布版说明
-├── 倒计时.html              单文件 H5 网页版（源文件）
+├── release/                 可直接使用的交付版本
+│   ├── countdown-timer.crx  已打包的 Chrome 扩展（v1.3.4）
+│   ├── 倒计时（单文件版）.html
+│   └── README.md            Release notes (English)
+├── 倒计时（单文件版）.html  单文件版源文件
 ├── README.md                本文件
 ├── docs/screenshots/        真实浏览器截图
-├── tests/sort.test.js       网页版排序测试
 └── 扩展版/
     ├── manifest.json        MV3 清单
     ├── content.js           网页内浮层、HUD、键盘捕获
@@ -138,12 +137,6 @@
 node tests/run-node.js                    # 内核 + 引擎 + 静态检查
 CDX_VERIFY_CHROME=1 node tests/run-node.js            # 追加 Chrome 清单打包校验
 CDX_VERIFY_E2E=1 node tests/run-node.js               # 追加真实 Chrome 端到端验证
-```
-
-网页版排序测试：
-
-```bash
-node tests/sort.test.js
 ```
 
 当前结果：内核 72/72、引擎 14/14、渲染一致性 7/7、端到端 12/12，静态检查与 Chrome 清单校验全部通过。
