@@ -1,0 +1,15 @@
+# 工作区内部记录，不属于项目交付
+.workbuddy/
+
+# 历史备份与构建产物
+backups/
+*.crx
+*.zip
+
+# 依赖目录
+node_modules/
+
+# 系统生成文件
+.DS_Store
+Thumbs.db
+desktop.ini

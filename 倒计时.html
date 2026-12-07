@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>计时</title>
+<style>
+:root{--bg:#f3f3f3;--surface:#fff;--border:#e0e0e0;--text:#1b1b1b;--sub:#767676;--accent:#0067c0;--yellow:#f5b800;--red:#d32f2f;--gray:#b0b0b0;--ok:#107c10}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;overflow-x:hidden}
+header{max-width:640px;margin:0 auto;padding:12px 16px 4px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.title{font-size:19px;font-weight:600;letter-spacing:.5px}
+.head-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ringset{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+select,input,button{border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font-size:13px;font-family:inherit}
+button{cursor:pointer;padding:6px 12px}
+button:hover{background:#eaeaea}
+main{max-width:640px;margin:0 auto;padding:8px 16px 40px}
+.addbar{display:flex;gap:8px}
+#addInput,#alarmInput{flex:1;padding:9px 12px;font-size:15px;outline:none;min-width:0}
+#addInput:focus,#alarmInput:focus{border-color:var(--accent)}
+#addBtn{flex:none;padding:9px 14px;background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600;font-size:16px;line-height:1}
+#addBtn:hover{background:#0058a8}
+#preview{min-height:22px;font-size:12px;padding:4px 2px 10px;color:var(--sub)}
+#preview.ok{color:var(--ok)}
+#preview.err{color:var(--red)}
+#empty{color:var(--sub);text-align:center;padding:52px 0;font-size:14px}
+
+/* 顶部图标按钮 */
+.icon-top{width:30px;height:30px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid transparent;background:transparent;border-radius:50%;color:var(--sub);cursor:pointer;font-size:16px;line-height:1}
+.icon-top:hover{color:var(--text);background:#e6e6e6}
+#helpBtn{font-weight:600;font-family:Georgia,serif}
+#setBtn{font-size:17px}
+
+/* 铃声自定义下拉 */
+.ring-wrap{position:relative}
+#ringTrigger{display:flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid var(--border);border-radius:4px;background:var(--surface);cursor:pointer;max-width:200px}
+#ringTriggerText{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:13px;max-width:150px}
+.ring-arrow{color:var(--sub);font-size:10px}
+.ring-menu{position:absolute;top:calc(100% + 4px);right:0;margin:0;background:var(--surface);border:1px solid var(--border);border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);min-width:200px;max-width:260px;max-height:320px;overflow-y:auto;z-index:200;padding:4px 0}
+.ring-menu.hidden{display:none}
+.ring-item{padding:8px 12px;font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.ring-item:hover{background:#eeeeee}
+.ring-item.active{background:#d6e8f8;color:var(--accent)}
+.ring-item .opt{overflow:hidden;flex:1;min-width:0}
+.ring-item .opt > span{display:inline-block;white-space:nowrap;padding-right:24px}
+.ring-item .opt.marquee > span{animation:mq 8s linear infinite}
+.ring-item.upload-item{color:var(--accent);border-top:1px dashed var(--border);margin-top:4px}
+.ring-item .check{color:var(--accent);font-size:12px;visibility:hidden}
+.ring-item.active .check{visibility:visible}
+@keyframes mq{0%{transform:translateX(0)}100%{transform:translateX(calc(-100% - 24px))}}
+
+/* 计时器列表：连续无隔断 */
+#timerList{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:6px;overflow:hidden}
+.tcard{display:flex;align-items:center;gap:8px;padding:10px 12px;transition:background .2s}
+.tcard + .tcard{border-top:1px solid #ececec}
+.tcard:hover{background:#fafafa}
+.tcard.finished{background:#fff5f5}
+.tcard.selected{background:#e8f3e8;box-shadow:inset 3px 0 0 var(--ok)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--gray);flex:none;transition:background .25s}
+.dot.running{background:var(--yellow);box-shadow:0 0 5px rgba(245,184,0,.8)}
+.dot.finished{background:var(--red);box-shadow:0 0 5px rgba(211,47,47,.7)}
+.name{flex:1;min-width:40px;background:transparent;border:1px solid transparent;color:var(--text);font-size:14px;padding:4px 4px;border-radius:4px;outline:none}
+.name:focus{border-color:var(--border);background:#fff}
+.time{flex:none;font-family:Consolas,Menlo,monospace;font-size:24px;font-weight:600;color:var(--text);letter-spacing:.5px;font-variant-numeric:tabular-nums;line-height:1;padding:3px 6px;border-radius:4px;border:1px dashed transparent;cursor:text;min-width:64px;text-align:right}
+.time:hover{border-color:var(--border);background:#fff}
+.time.finished{color:var(--red)}
+.time input{width:100%;min-width:60px;font-size:24px;font-weight:600;font-family:Consolas,Menlo,monospace;text-align:right;border:1px solid var(--accent);outline:none;background:var(--surface);border-radius:4px;padding:2px 4px}
+/* 闹钟行：目标时间 | 当前时间 | 剩余 */
+.tcard.alarm .name{display:none}
+.atarget{flex:none;font-family:Consolas,Menlo,monospace;font-size:18px;font-weight:600;color:var(--text);letter-spacing:.5px;font-variant-numeric:tabular-nums;line-height:1;padding:3px 6px;min-width:58px;text-align:center}
+.anow{flex:none;font-family:Consolas,Menlo,monospace;font-size:14px;color:var(--sub);letter-spacing:.5px;font-variant-numeric:tabular-nums;padding:3px 6px}
+.tcard.alarm .time{font-size:18px;min-width:78px}
+.tcard.alarm .time.finished{color:var(--red)}
+
+/* 图标操作按钮：默认隐藏，hover/选中显示 */
+.acts{display:flex;align-items:center;gap:2px;opacity:0;transition:opacity .18s;flex:none}
+.tcard:hover .acts,.tcard.selected .acts{opacity:1}
+.ibtn{width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;padding:0;border:1px solid transparent;background:transparent;border-radius:4px;cursor:pointer;color:var(--text)}
+.ibtn:hover{background:#e2e2e2;border-color:var(--border)}
+.ibtn:active{background:#d4d4d4}
+.ibtn svg{width:15px;height:15px;display:block}
+.ibtn.del{color:var(--red)}
+.ibtn.del:hover{background:#ffe2e2;border-color:#f0b4b4}
+@media (max-width:430px){
+  .tcard{gap:5px;padding:9px 10px}
+  .name{font-size:13px;min-width:28px}
+  .time{font-size:19px;min-width:52px;padding:3px 4px}
+  .time input{font-size:19px;min-width:46px}
+  .ibtn{width:26px;height:26px}
+  .ibtn svg{width:14px;height:14px}
+  #ringTriggerText{max-width:110px}
+}
+@media (hover:none){
+  /* 触屏：无hover，选中行显示按钮即可，默认隐藏已由selected控制 */
+}
+
+#modal,#helpModal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:99}
+#modal{z-index:100}
+#modal.hidden,#helpModal.hidden{display:none}
+#modal .box{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:22px 26px;max-width:300px;width:90%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.15)}
+#modal p{font-size:14px;margin-bottom:16px}
+#modal .mbtns{display:flex;gap:10px;justify-content:center}
+#modal .mbtns button{padding:7px 20px;border-radius:4px;border:1px solid var(--border);font-size:13px;cursor:pointer;background:var(--surface)}
+#mOk{color:#fff;background:var(--red);border-color:var(--red)!important}
+#mOk.plain{background:var(--accent);border-color:var(--accent)!important}
+#mCancel.hidden{display:none}
+#helpModal .box{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:20px 26px;max-width:480px;width:90%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:82vh;overflow:auto}
+.help-title{font-size:16px;font-weight:600;margin-bottom:12px;text-align:left}
+.help-body{font-size:13px;line-height:1.9;color:var(--text);text-align:left;margin-bottom:14px}
+.help-body h3{font-size:13.5px;font-weight:600;color:var(--sub);margin:8px 0 2px}
+.help-body code{background:#f0f0f0;padding:1px 5px;border-radius:3px;font-family:Consolas,Menlo,monospace}
+#setModal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:99}
+#setModal.hidden{display:none}
+#setModal .box{background:var(--surface);border:1px solid var(--border);border-radius:6px;padding:20px 26px;max-width:420px;width:90%;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.15);max-height:82vh;overflow:auto}
+.set-body{margin:10px 0 12px}
+.set-row{display:flex;justify-content:center;align-items:center;gap:14px;padding:7px 4px;font-size:13px;border-bottom:1px dashed var(--border)}
+.set-row:last-child{border-bottom:none}
+.set-row span{min-width:110px;text-align:right;color:var(--text)}
+.keybtn{min-width:118px;padding:5px 10px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font-size:13px;cursor:pointer;font-family:Consolas,Menlo,monospace}
+.keybtn:hover{background:#eaeaea}
+.keybtn.capturing{background:var(--yellow);border-color:var(--yellow);color:#000}
+.set-hint{font-size:12px;color:var(--sub);margin-bottom:4px}
+#setModal .mbtns{display:flex;gap:10px;justify-content:center}
+#setModal .mbtns button{padding:7px 20px;border-radius:4px;border:1px solid var(--border);font-size:13px;cursor:pointer;background:var(--surface)}
+</style>
+</head>
+<body>
+<header>
+  <div class="title">计时</div>
+  <div class="head-right">
+    <div class="ringset">
+      <label>铃声</label>
+      <div class="ring-wrap">
+        <button id="ringTrigger" type="button">
+          <span id="ringTriggerText">急促警报</span>
+          <span class="ring-arrow">▾</span>
+        </button>
+        <div id="ringMenu" class="ring-menu hidden"></div>
+      </div>
+      <input type="file" id="audioFile" accept="audio/*" hidden>
+    </div>
+    <button id="helpBtn" class="icon-top" type="button" title="使用说明">?</button>
+    <button id="setBtn" class="icon-top" type="button" title="设置">⚙</button>
+  </div>
+</header>
+<main>
+  <div class="addbar">
+    <input id="addInput" placeholder="倒计时 如 12030 / 1:20:30 / 90s" autocomplete="off">
+    <button id="addBtn" type="button">+</button>
+    <input id="alarmInput" placeholder="闹钟 0430 / 043011（到时响铃）" autocomplete="off">
+  </div>
+  <div id="preview"></div>
+  <div id="empty">暂无计时器，左侧输时长回车 / 右侧输闹钟时间回车</div>
+  <div id="timerList"></div>
+</main>
+<div id="modal" class="hidden">
+  <div class="box">
+    <p id="mText"></p>
+    <div class="mbtns"><button id="mOk">确定</button><button id="mCancel">取消</button></div>
+  </div>
+</div>
+<div id="helpModal" class="hidden">
+  <div class="box">
+    <div class="help-title">倒计时 使用说明</div>
+    <div class="help-body">
+      <h3>一、基本操作：</h3>
+      1、顶部左侧输入时长回车新建倒计时；右侧输入闹钟时间回车新建传统闹钟（0430=04:30，043011=04:30:11）；<br>
+      2、闹钟行显示：目标时间 | 当前时间 | 剩余时长，到点响铃后自动推到明天；<br>
+      3、点时间框或选中后按 <code>F2</code> 可修改该计时器/闹钟时间；<br>
+      4、每行图标按钮（悬停/选中行才显示）：▶开始/⏸暂停、■停止、⟳重新计时、✕删除；<br>
+      5、到点后响铃，点页面任意位置或按键盘任意键结束；倒计时转红正计时，闹钟自动推到明天；<br>
+      6、所有数据自动保存，刷新不丢；铃声在顶部下拉选择，最底部「自定义…」可上传本地音频；
+      <h3>二、键盘控制</h3>
+      在顶部⚙中自由设置快捷键（默认如下）：<br>
+      <code>Tab</code> / <code>`</code> 切换计时器，被选中的计时器会有外框绿边<br>
+      <code>空格</code> 开始 / 暂停　<code>Esc</code> 停止　<code>R</code> 重新计时　<code>Delete</code> 删除<br>
+      <code>Alt+Q</code> 上移所选　<code>Alt+A</code> 下移所选（先选中计时器，再按快捷键排序）<br>
+      <code>N</code> 返回输入框，输入时长后回车新建计时器<br>
+      快捷键支持 Ctrl / Alt / Shift 组合，在顶部⚙中可自由修改；<br>
+      响铃时按任意键结束响铃
+      <h3>三、输入格式</h3>
+      <code>12030</code> → 1:20:30　·　<code>1:20:30</code>　·　<code>90s</code> / <code>5m</code> / <code>2h</code><br>
+      名称自动按时长命名，如 9 分钟的计时器自动命名为「9分钟」
+    </div>
+    <div class="mbtns"><button id="helpClose">关闭</button></div>
+  </div>
+</div>
+<div id="setModal" class="hidden">
+  <div class="box">
+    <div class="help-title">快捷键设置</div>
+    <div class="set-hint">点击按键框后按下新键即可修改；响铃时按任意键都只结束响铃</div>
+    <div class="set-body" id="setBody"></div>
+    <div class="mbtns"><button id="setReset">恢复默认</button><button id="setClose">关闭</button></div>
+  </div>
+</div>
+<script>
+'use strict';
+const KEY='cd_timers_v1',RINGKEY='cd_ring_v1';
+const RINGTONES={
+  urgent:{name:'急促警报',wave:'square',events:[[0,1245,.11],[.13,1245,.11],[.26,1245,.11]],period:.4,vol:.5},
+  buzz:{name:'蜂鸣震动',wave:'square',events:[[0,420,.28]],period:.28,vol:.5},
+  siren:{name:'防空警报',wave:'sawtooth',events:[[0,620,1.2,980],[1.2,980,1.2,620]],period:2.4,vol:.5},
+  twotone:{name:'双音警笛',wave:'square',events:[[0,850,.38],[.42,1250,.38]],period:.82,vol:.5},
+  screamer:{name:'高频尖啸',wave:'sine',events:[[0,1900,.22],[.26,1900,.22],[.52,1900,.22]],period:.74,vol:.6},
+  rapid:{name:'机枪速射',wave:'square',events:[[0,950,.055],[.095,950,.055],[.19,950,.055]],period:.26,vol:.55},
+  thump:{name:'重锤强音',wave:'sine',events:[[0,210,.2],[0,840,.2],[.28,210,.2],[.28,840,.2]],period:.5,vol:.6},
+  none:{name:'静音',events:[]}
+};
+let timers=[],seq=1,delPending=null,modalCb=null,selectedId=null;
+let ring={preset:'urgent',customName:'',hasCustom:false};
+let ringingAlarmId=null;
+
+// ---------- 快捷键设置 ----------
+const KEYCFG='cd_keys_v2';
+const KEY_CFG_DEFAULT={next:'Tab',prev:'Backquote',toggle:'Space',reset:'Escape',retry:'KeyR',del:'Delete',focus:'KeyN',edit:'F2',stop:'Escape',moveUp:'Alt+KeyQ',moveDown:'Alt+KeyA'};
+const KEY_ITEMS=[
+  {f:'next',label:'切换下一个'},
+  {f:'prev',label:'切换上一个'},
+  {f:'toggle',label:'开始 / 暂停'},
+  {f:'reset',label:'停止所选'},
+  {f:'retry',label:'重新计时'},
+  {f:'edit',label:'修改时间'},
+  {f:'del',label:'删除所选'},
+  {f:'focus',label:'聚焦输入框'},
+  {f:'moveUp',label:'上移排序'},
+  {f:'moveDown',label:'下移排序'},
+  {f:'stop',label:'取消闹铃'}
+];
+const KEY_NAMES={Space:'空格',Escape:'Esc',Delete:'Delete',Tab:'Tab',Enter:'Enter',Backspace:'Backspace',Backquote:'`',ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Control:'Ctrl',Alt:'Alt',Shift:'Shift',Meta:'Meta'};
+let keyCfg=Object.assign({},KEY_CFG_DEFAULT),capturing=null;
+function loadKeys(){try{const k=JSON.parse(localStorage.getItem(KEYCFG));if(k&&typeof k==='object')KEY_ITEMS.forEach(it=>{if(typeof k[it.f]==='string')keyCfg[it.f]=k[it.f];});}catch(e){}}
+function saveKeys(){try{localStorage.setItem(KEYCFG,JSON.stringify(keyCfg));}catch(e){}}
+function keySig(e){
+  // 单独按修饰键本身：归一化为 Control/Alt/Shift/Meta
+  if(e.code==='ControlLeft'||e.code==='ControlRight')return 'Control';
+  if(e.code==='AltLeft'||e.code==='AltRight')return 'Alt';
+  if(e.code==='ShiftLeft'||e.code==='ShiftRight')return 'Shift';
+  if(e.code==='MetaLeft'||e.code==='MetaRight')return 'Meta';
+  let s='';
+  if(e.ctrlKey)s+='Ctrl+';
+  if(e.altKey)s+='Alt+';
+  if(e.shiftKey)s+='Shift+';
+  if(e.metaKey)s+='Meta+';
+  s+=e.code;
+  return s;
+}
+function fmtSig(sig){
+  const parts=sig.split('+');
+  const code=parts[parts.length-1];
+  let name=KEY_NAMES[code]||code.replace(/^Key/,'').replace(/^Digit/,'');
+  return parts.slice(0,-1).join('+')+(parts.length>1?'+':'')+name;
+}
+let audioCtx=null,ringHandle=null,ringGen=0,audioEl=null,customURL=null;
+
+// ---------- 输入解析 ----------
+function parseInput(str){
+  let t=String(str||'').trim().replace(/\s+/g,'').toLowerCase();
+  if(!t)return null;
+  let m=t.match(/^(\d+)([hms])$/);
+  if(m){const n=parseInt(m[1],10),u=m[2];if(u==='h')return n*3600;if(u==='m')return n*60;return n;}
+  if(t.indexOf(':')>=0){
+    const parts=t.split(':').map(x=>parseInt(x||'0',10));
+    if(parts.length>3||parts.some(isNaN))return null;
+    while(parts.length<3)parts.unshift(0);
+    if(parts[1]>59||parts[2]>59)return null;
+    const s=parts[0]*3600+parts[1]*60+parts[2];
+    return s>0?s:null;
+  }
+  if(/^\d+$/.test(t)){
+    const n=t.length;let h=0,mm=0,s=0;
+    const secs=parseInt(t,10);
+    if(n<=2)return secs>0?secs:null;
+    if(n===3){mm=parseInt(t[0],10);s=parseInt(t.slice(1),10);}
+    else if(n===4){mm=parseInt(t.slice(0,2),10);s=parseInt(t.slice(2),10);}
+    else{const ss=parseInt(t.slice(-2),10),m2=parseInt(t.slice(-4,-2),10),hh=parseInt(t.slice(0,-4),10)||0;h=hh;mm=m2;s=ss;}
+    if(mm>59||s>59)return secs>0?secs:null;
+    const total=h*3600+mm*60+s;
+    return total>0?total:null;
+  }
+  return null;
+}
+function fmt(sec){
+  sec=Math.max(0,Math.floor(sec));
+  const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+  const mm=String(m).padStart(2,'0'),ss=String(s).padStart(2,'0');
+  return h>0?h+':'+mm+':'+ss:m+':'+ss;
+}
+function durName(sec){
+  sec=Math.max(0,Math.floor(sec));
+  const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60;
+  let r='';
+  if(h>0)r+=h+'小时';
+  if(m>0)r+=m+'分钟';
+  if(s>0)r+=s+'秒';
+  return r||'0秒';
+}
+
+// ---------- 铃声：预设(WebAudio) / 自定义(本地音频) ----------
+function getCtx(){
+  if(!audioCtx){
+    audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    const comp=audioCtx.createDynamicsCompressor();
+    comp.threshold.value=-18;comp.knee.value=20;comp.ratio.value=12;comp.attack.value=.002;comp.release.value=.2;
+    const mg=audioCtx.createGain();
+    mg.gain.value=.55;
+    mg.connect(comp);comp.connect(audioCtx.destination);
+    audioCtx.__master=mg;
+  }
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  return audioCtx;
+}
+function playRing(){
+  if(ring.preset==='none')return;
+  stopRing();
+  if(ring.preset==='custom'){
+    if(audioEl){audioEl.currentTime=0;audioEl.volume=1;audioEl.play().catch(()=>{});}
+  }else{
+    const spec=RINGTONES[ring.preset]||RINGTONES.urgent;
+    const ctx=getCtx();
+    const master=ctx.__master;
+    ringGen++;
+    const gen=ringGen;
+    const loop=()=>{
+      if(ringGen!==gen)return;
+      const base=ctx.currentTime;
+      spec.events.forEach(ev=>{
+        const o=ctx.createOscillator(),g=ctx.createGain();
+        o.type=spec.wave||'sine';
+        const t0=base+ev[0],d=ev[2],peak=spec.vol||.55;
+        o.frequency.setValueAtTime(ev[1],t0);
+        if(ev[3]!==undefined)o.frequency.linearRampToValueAtTime(ev[3],t0+d);
+        g.gain.setValueAtTime(.0001,t0);
+        g.gain.linearRampToValueAtTime(peak,t0+.015);
+        g.gain.setValueAtTime(peak,t0+d*.7);
+        g.gain.exponentialRampToValueAtTime(.0001,t0+d);
+        o.connect(g);g.connect(master);
+        o.start(t0);o.stop(t0+d+.05);
+      });
+      ringHandle=setTimeout(loop,spec.period*1000);
+    };
+    loop();
+  }
+  if(navigator.vibrate)navigator.vibrate([300,150,300]);
+}
+function stopRing(){
+  ringGen++;
+  if(ringHandle){clearTimeout(ringHandle);ringHandle=null;}
+  if(audioEl)audioEl.pause();
+}
+function isRinging(){return !!(ringHandle||(audioEl&&!audioEl.paused));}
+function stopAlarmAdvance(){
+  stopRing();
+  ringingAlarmId=null;
+}
+
+// ---------- 自定义音频存储(IndexedDB) ----------
+function dbOpen(){return new Promise((res,rej)=>{const req=indexedDB.open('cd_audio',1);req.onupgradeneeded=()=>{req.result.createObjectStore('files');};req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});}
+function setupAudioEl(blob){
+  if(audioEl){audioEl.pause();audioEl=null;}
+  if(customURL)URL.revokeObjectURL(customURL);
+  customURL=URL.createObjectURL(blob);
+  audioEl=new Audio(customURL);
+  audioEl.loop=true;
+}
+async function saveCustom(blob,name){
+  const db=await dbOpen();
+  await new Promise((res,rej)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put({name:name,blob:blob},'custom');tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});
+  ring.hasCustom=true;ring.customName=name;ring.preset='custom';
+  setupAudioEl(blob);
+  saveRing();renderRingMenu();
+  try{audioEl.currentTime=0;audioEl.play();setTimeout(()=>audioEl.pause(),2000);}catch(e){}
+}
+async function loadCustom(){
+  try{
+    const db=await dbOpen();
+    const rec=await new Promise((res,rej)=>{const req=db.transaction('files').objectStore('files').get('custom');req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});
+    if(rec&&rec.blob){ring.hasCustom=true;ring.customName=rec.name||'自定义音频';setupAudioEl(rec.blob);}
+    else{ring.hasCustom=false;}
+  }catch(e){ring.hasCustom=false;}
+  if(!ring.hasCustom&&ring.preset==='custom')ring.preset='urgent';
+  renderRingMenu();
+}
+function saveRing(){try{localStorage.setItem(RINGKEY,JSON.stringify(ring));}catch(e){}}
+function loadRing(){try{const r=JSON.parse(localStorage.getItem(RINGKEY));if(r&&typeof r==='object'){ring.preset=r.preset||'urgent';ring.customName=r.customName||'';ring.hasCustom=!!r.hasCustom;}}catch(e){}}
+
+// ---------- 计时器存储 ----------
+function toStore(){
+  const now=Date.now();
+  return timers.map(t=>{
+    const o={
+      id:t.id,type:t.type||'countdown',name:t.name,duration:t.duration,state:t.state,
+      remaining:t.state==='running'?(t.type==='alarm'?0:Math.max(0,Math.round((t.endAt-now)/1000))):t.remaining,
+      endAt:t.endAt,countStart:t.countStart
+    };
+    if(t.type==='alarm'){o.ah=t.ah;o.am=t.am;o.as=t.as||0;}
+    return o;
+  });
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(toStore()));}catch(e){}}
+function load(){
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(!raw)return;
+    const arr=JSON.parse(raw);
+    if(!Array.isArray(arr))return;
+    const now=Date.now();
+    timers=arr.map(d=>{
+      seq=Math.max(seq,(d.id||0)+1);
+      let type=d.type||'countdown';
+      let st=d.state||'idle',rem=d.remaining||0,cs=d.countStart||0;
+      if(type==='alarm'){
+        // 闹钟：endAt 可能已过期（过了响铃时间），推到明天
+        if(!d.endAt||d.endAt<=now){
+          d.endAt=alarmNextEndAt(d.ah,d.am,d.as||0);
+          st='running';
+        }else{st='running';}
+        rem=Math.max(0,Math.round((d.endAt-now)/1000));
+      }else if(st==='running'){
+        rem=Math.max(0,Math.round((d.endAt-now)/1000));if(rem<=0){st='finished';cs=d.endAt||now;}
+      }
+      if(st==='finished'&&!cs)cs=now;
+      const o={id:d.id||seq++,type:type,name:d.name||('计时器 '+seq),duration:d.duration||0,state:st,remaining:rem,endAt:d.endAt,countStart:cs};
+      if(type==='alarm'){o.ah=d.ah;o.am=d.am;o.as=d.as||0;}
+      return o;
+    });
+  }catch(e){timers=[];}
+}
+// 给定时分秒，返回下一次响铃时间戳（今天该时刻，已过则明天）
+function alarmNextEndAt(h,m,s){
+  const d=new Date();
+  d.setHours(h,m,s||0,0);
+  if(d.getTime()<=Date.now())d.setTime(d.getTime()+86400000);
+  return d.getTime();
+}
+function fmtClock(h,m,s){
+  return String(h).padStart(2,'0')+':'+String(m).padStart(2,'0')+(s?':'+String(s).padStart(2,'0'):'');
+}
+function parseAlarmStr(str){
+  let t=String(str||'').trim();
+  if(!/^\d{4}$|^\d{6}$/.test(t))return null;
+  const h=parseInt(t.slice(0,2),10),m=parseInt(t.slice(2,4),10);
+  const s=t.length===6?parseInt(t.slice(4,6),10):0;
+  if(h>23||m>59||s>59)return null;
+  return {h:h,m:m,s:s};
+}
+
+// ---------- 图标 SVG ----------
+const ICO={
+  play:'<svg viewBox="0 0 16 16"><path d="M4 3l9 5-9 5z" fill="currentColor"/></svg>',
+  pause:'<svg viewBox="0 0 16 16"><rect x="3" y="3" width="3.4" height="10" rx="0.5" fill="currentColor"/><rect x="9.6" y="3" width="3.4" height="10" rx="0.5" fill="currentColor"/></svg>',
+  stop:'<svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor"/></svg>',
+  retry:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.7 2.5v3h-3"/></svg>',
+  del:'<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg>'
+};
+
+// ---------- 渲染 ----------
+const listEl=document.getElementById('timerList');
+const rows={};
+function rowEl(t){
+  const el=document.createElement('div');
+  el.className='tcard'+(t.type==='alarm'?' alarm':'');el.dataset.id=t.id;
+  if(t.type==='alarm'){
+    el.innerHTML=
+      '<span class="dot"></span>'+
+      '<input class="name" maxlength="20" value="">'+
+      '<div class="atarget">--:--</div>'+
+      '<div class="time">--:--</div>'+
+      '<div class="acts">'+
+        '<button class="ibtn b-del" type="button" title="删除">'+ICO.del+'</button>'+
+      '</div>';
+  }else{
+    el.innerHTML=
+      '<span class="dot"></span>'+
+      '<input class="name" maxlength="20" value="">'+
+      '<div class="time">0:00</div>'+
+      '<div class="acts">'+
+        '<button class="ibtn b-toggle" type="button" title="开始/暂停">'+ICO.play+'</button>'+
+        '<button class="ibtn b-stop" type="button" title="停止（回到初始值）">'+ICO.stop+'</button>'+
+        '<button class="ibtn b-retry" type="button" title="重新计时（从初始值重新开始）">'+ICO.retry+'</button>'+
+        '<button class="ibtn b-del" type="button" title="删除">'+ICO.del+'</button>'+
+      '</div>';
+  }
+  const nameInp=el.querySelector('.name');
+  if(nameInp)nameInp.addEventListener('change',e=>{t.name=e.target.value.trim()||t.name;e.target.value=t.name;save();});
+  const tg=el.querySelector('.b-toggle');
+  if(tg)tg.addEventListener('click',e=>{e.stopPropagation();if(t.state==='running')pause(t);else start(t);});
+  const st=el.querySelector('.b-stop');
+  if(st)st.addEventListener('click',e=>{e.stopPropagation();stopTimer(t);});
+  const rt=el.querySelector('.b-retry');
+  if(rt)rt.addEventListener('click',e=>{e.stopPropagation();restartRun(t);});
+  el.querySelector('.b-del').addEventListener('click',e=>{e.stopPropagation();deleteTimer(t);});
+  el.addEventListener('click',()=>{selectedId=t.id;render();});
+  const timeEl=el.querySelector('.time');
+  timeEl.addEventListener('click',e=>{e.stopPropagation();editTime(t,timeEl);});
+  rows[t.id]=el;
+  listEl.appendChild(el);
+  return el;
+}
+function editTime(t,timeEl){
+  if(timeEl.dataset.editing)return;
+  let shown;
+  if(t.type==='alarm'){
+    shown=t.as?String(t.ah).padStart(2,'0')+String(t.am).padStart(2,'0')+String(t.as).padStart(2,'0')
+           :String(t.ah).padStart(2,'0')+String(t.am).padStart(2,'0');
+  }else{
+    shown=t.state==='finished'?fmt(t.duration):fmt(t.state==='running'?Math.max(0,(t.endAt-Date.now())/1000):t.remaining);
+  }
+  const inp=document.createElement('input');
+  inp.value=shown;
+  timeEl.dataset.editing='1';
+  timeEl.textContent='';
+  timeEl.appendChild(inp);
+  inp.focus();inp.select();
+  let done=false;
+  const commit=()=>{
+    if(done)return;done=true;
+    delete timeEl.dataset.editing;
+    if(t.type==='alarm'){
+      const a=parseAlarmStr(inp.value);
+      if(a)applyAlarmEdit(t,a);
+    }else{
+      const v=parseInput(inp.value);
+      if(v)applyEdit(t,v);
+    }
+    render();
+  };
+  inp.addEventListener('blur',commit);
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){commit();}
+    else if(e.key==='Escape'){done=true;delete timeEl.dataset.editing;render();}
+  });
+}
+function applyAlarmEdit(t,a){
+  stopRing();
+  t.ah=a.h;t.am=a.m;t.as=a.s;
+  t.name='闹钟 '+fmtClock(a.h,a.m,a.s);
+  t.endAt=alarmNextEndAt(a.h,a.m,a.s);
+  t.state='running';t.countStart=0;
+  save();
+}
+function applyEdit(t,secs){
+  stopRing();
+  t.duration=secs;
+  t.name=durName(secs);
+  if(t.state==='finished'){t.state='idle';t.countStart=0;}
+  if(t.state==='running')t.endAt=Date.now()+secs*1000;
+  else t.remaining=secs;
+  save();
+}
+function render(){
+  if(timers.length===0){document.getElementById('empty').style.display='block';listEl.style.display='none';return;}
+  document.getElementById('empty').style.display='none';listEl.style.display='flex';
+  const now=Date.now();
+  timers.forEach(t=>{
+    let el=rows[t.id];
+    if(!el)el=rowEl(t);
+    el.querySelector('.name').value=t.name;
+    const timeEl=el.querySelector('.time'),dot=el.querySelector('.dot');
+    if(t.type==='alarm'){
+      el.querySelector('.atarget').textContent=fmtClock(t.ah,t.am,t.as);
+      let remainSec;
+      if(t.state==='finished'){remainSec=(now-t.countStart)/1000;}
+      else remainSec=Math.max(0,(t.endAt-now)/1000);
+      if(!timeEl.dataset.editing){
+        timeEl.textContent=(t.state==='finished'?'+':'')+fmt(remainSec);
+        timeEl.className='time'+(t.state==='finished'?' finished':'');
+      }
+      dot.className='dot'+(t.state==='running'?' running':(t.state==='finished'?' finished':''));
+      el.classList.toggle('finished',t.state==='finished');
+    }else{
+      let shown,cls;
+      if(t.state==='finished'){shown=(now-t.countStart)/1000;cls='finished';}
+      else shown=t.state==='running'?Math.max(0,(t.endAt-now)/1000):t.remaining;
+      if(!timeEl.dataset.editing){
+        timeEl.textContent=fmt(shown);
+        timeEl.className='time'+(cls?' '+cls:'');
+      }
+      dot.className='dot'+(t.state==='running'||t.state==='paused'?' running':(t.state==='finished'?' finished':''));
+      el.classList.toggle('finished',t.state==='finished');
+    }
+    el.classList.toggle('selected',t.id===selectedId);
+    const tg=el.querySelector('.b-toggle');
+    if(tg){
+      tg.innerHTML=t.state==='running'?ICO.pause:ICO.play;
+      tg.title=t.state==='running'?'暂停':'开始';
+    }
+  });
+}
+
+// ---------- 操作 ----------
+function start(t){
+  if(t.state==='finished'){t.state='idle';t.remaining=t.duration;t.countStart=0;}
+  t.state='running';
+  t.endAt=Date.now()+t.remaining*1000;
+  save();render();
+}
+function pause(t){
+  t.remaining=Math.max(0,Math.round((t.endAt-Date.now())/1000));
+  t.state='paused';
+  save();render();
+}
+function finish(t){
+  t.state='finished';
+  t.countStart=t.endAt||Date.now();
+  t.remaining=0;
+  if(t.type==='alarm')ringingAlarmId=t.id;
+  save();render();
+  playRing();
+}
+// 停止：停回初始值，不自动开始
+function stopTimer(t){
+  stopRing();
+  t.state='idle';t.remaining=t.duration;t.endAt=0;t.countStart=0;
+  save();render();
+}
+// 重新计时：从初始值立刻重新开始
+function restartRun(t){
+  stopRing();
+  t.state='running';
+  t.remaining=t.duration;
+  t.endAt=Date.now()+t.duration*1000;
+  t.countStart=0;
+  save();render();
+}
+function addTimer(secs){
+  const id=seq++;
+  timers.push({id:id,type:'countdown',name:durName(secs),duration:secs,state:'idle',remaining:secs,endAt:0,countStart:0});
+  selectedId=id;
+  save();render();
+}
+function addAlarm(h,m,s){
+  const id=seq++;
+  const endAt=alarmNextEndAt(h,m,s);
+  timers.push({id:id,type:'alarm',name:'闹钟 '+fmtClock(h,m,s),duration:0,state:'running',remaining:0,endAt:endAt,countStart:0,ah:h,am:m,as:s||0});
+  selectedId=id;
+  save();render();
+}
+function deleteTimer(t){
+  stopRing();
+  const idx=timers.findIndex(x=>x.id===t.id);
+  timers=timers.filter(x=>x.id!==t.id);
+  const el=rows[t.id];if(el)el.remove();delete rows[t.id];
+  if(selectedId===t.id)selectedId=timers.length?timers[Math.min(idx,timers.length-1)].id:null;
+  save();render();
+}
+function selectNext(dir){
+  if(!timers.length){selectedId=null;return;}
+  const idx=timers.findIndex(t=>t.id===selectedId);
+  const next=(idx<0?0:(idx+dir+timers.length)%timers.length);
+  selectedId=timers[next].id;
+  render();
+}
+// 手动排序：把选中项在 timers 数组里上移(-1)/下移(+1)一格，到顶/到底则不动。
+// timers 数组顺序即显示顺序，故只需交换数组元素 + 同步移动对应 DOM 节点。
+function moveSelected(dir){
+  if(!selectedId)return;
+  const idx=timers.findIndex(t=>t.id===selectedId);
+  const to=idx+dir;
+  if(idx<0||to<0||to>=timers.length)return;   // 边界：已到顶 / 已到底
+  const tmp=timers[idx];timers[idx]=timers[to];timers[to]=tmp;
+  // 同步 DOM：appendChild 会把已存在的节点移到末尾，按新数组顺序追加即完成重排
+  timers.forEach(t=>{const el=rows[t.id];if(el)listEl.appendChild(el);});
+  save();                                     // 排序结果落盘，刷新不丢
+  render();
+}
+function toggleSelected(){
+  const t=timers.find(x=>x.id===selectedId);
+  if(!t)return;
+  if(t.state==='running')pause(t);else start(t);
+}
+function resetSelected(){
+  const t=timers.find(x=>x.id===selectedId);
+  if(t)stopTimer(t);
+}
+function retrySelected(){
+  const t=timers.find(x=>x.id===selectedId);
+  if(t)restartRun(t);
+}
+function deleteSelected(){
+  const t=timers.find(x=>x.id===selectedId);
+  if(t)deleteTimer(t);
+}
+function showModal(text,cb,single){
+  delPending=cb;
+  document.getElementById('mText').textContent=text;
+  const ok=document.getElementById('mOk'),cancel=document.getElementById('mCancel');
+  ok.classList.toggle('plain',!!single);
+  cancel.classList.toggle('hidden',!!single);
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+// ---------- 铃声自定义下拉 ----------
+const ringTrigger=document.getElementById('ringTrigger');
+const ringTriggerText=document.getElementById('ringTriggerText');
+const ringMenu=document.getElementById('ringMenu');
+function currentRingLabel(){
+  if(ring.preset==='custom'&&ring.hasCustom)return ring.customName||'自定义音频';
+  return (RINGTONES[ring.preset]&&RINGTONES[ring.preset].name)||'急促警报';
+}
+function renderRingMenu(){
+  ringMenu.innerHTML='';
+  Object.keys(RINGTONES).forEach(k=>{
+    addRingItem(k,RINGTONES[k].name,k===ring.preset,false);
+  });
+  if(ring.hasCustom){
+    addRingItem('custom',ring.customName||'自定义音频',ring.preset==='custom',false);
+  }
+  // 最底部永远保留"自定义..."上传入口
+  const it=document.createElement('div');
+  it.className='ring-item upload-item';
+  it.innerHTML='<span class="check">✓</span><div class="opt"><span>＋ 自定义…（上传/替换）</span></div>';
+  it.addEventListener('click',e=>{e.stopPropagation();closeRingMenu();document.getElementById('audioFile').click();});
+  ringMenu.appendChild(it);
+  ringTriggerText.textContent=currentRingLabel();
+}
+function addRingItem(value,label,active,isUpload){
+  const it=document.createElement('div');
+  it.className='ring-item'+(active?' active':'');
+  it.innerHTML='<span class="check">✓</span><div class="opt"><span></span></div>';
+  it.querySelector('.opt span').textContent=label;
+  it.addEventListener('click',e=>{
+    e.stopPropagation();
+    ring.preset=value;saveRing();
+    closeRingMenu();
+    renderRingMenu();
+  });
+  ringMenu.appendChild(it);
+  // 长名字 marquee
+  requestAnimationFrame(()=>{
+    const opt=it.querySelector('.opt');
+    if(opt.scrollWidth>opt.clientWidth+2)opt.classList.add('marquee');
+  });
+}
+function openRingMenu(){renderRingMenu();ringMenu.classList.remove('hidden');}
+function closeRingMenu(){ringMenu.classList.add('hidden');}
+ringTrigger.addEventListener('click',e=>{e.stopPropagation();if(ringMenu.classList.contains('hidden'))openRingMenu();else closeRingMenu();});
+document.addEventListener('click',e=>{
+  if(!ringMenu.classList.contains('hidden')&&!ringMenu.contains(e.target)&&e.target!==ringTrigger&&!ringTrigger.contains(e.target))closeRingMenu();
+});
+
+// ---------- 主循环 ----------
+function tick(){
+  const now=Date.now();
+  timers.forEach(t=>{if(t.state==='running'&&t.endAt-now<=0)finish(t);});
+  render();
+}
+setInterval(tick,250);
+
+// ---------- 事件 ----------
+const addInput=document.getElementById('addInput'),preview=document.getElementById('preview');
+function refreshPreview(){
+  const v=parseInput(addInput.value);
+  if(!addInput.value.trim()){preview.textContent='';preview.className='';}
+  else if(v){preview.textContent='将计时：'+fmt(v);preview.className='ok';}
+  else{preview.textContent='无法识别，示例：12030、1:20:30、90s';preview.className='err';}
+}
+addInput.addEventListener('input',refreshPreview);
+addInput.addEventListener('keydown',e=>{if(e.key==='Enter')doAdd();});
+document.getElementById('addBtn').addEventListener('click',doAdd);
+function doAdd(){
+  const v=parseInput(addInput.value);
+  if(!v){addInput.focus();return;}
+  addTimer(v);
+  addInput.value='';refreshPreview();addInput.blur();
+}
+const alarmInput=document.getElementById('alarmInput');
+alarmInput.addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  const a=parseAlarmStr(alarmInput.value);
+  if(!a){preview.textContent='闹钟时间需 4 位 0430 或 6 位 043011';preview.className='err';alarmInput.focus();return;}
+  addAlarm(a.h,a.m,a.s);
+  alarmInput.value='';preview.textContent='';preview.className='';alarmInput.blur();
+});
+document.getElementById('audioFile').addEventListener('change',async e=>{
+  const f=e.target.files[0];
+  e.target.value='';
+  if(!f)return;
+  if(f.size>15*1024*1024){showModal('音频文件过大（超过 15MB），请换一个较小的文件',null,true);return;}
+  try{
+    const buf=await f.arrayBuffer();
+    await saveCustom(new Blob([buf],{type:f.type||'audio/mpeg'}),f.name);
+  }catch(err){showModal('音频保存失败，请重试',null,true);}
+});
+document.addEventListener('click',()=>{if(isRinging())stopAlarmAdvance();if(!audioCtx)getCtx();});
+document.addEventListener('keydown',e=>{
+  if(!helpModal.classList.contains('hidden')){
+    if(e.key==='Escape')helpModal.classList.add('hidden');
+    return;
+  }
+  if(!setModal.classList.contains('hidden')){handleSetKey(e);return;}
+  if(isRinging()){
+    stopAlarmAdvance();
+    e.preventDefault();
+    return;
+  }
+  const a=document.activeElement;
+  const inInput=a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT');
+  if(inInput)return;
+  const sig=keySig(e);
+  if(sig===keyCfg.edit){
+    e.preventDefault();
+    const t=timers.find(x=>x.id===selectedId);
+    if(t){const el=rows[t.id];if(el){const te=el.querySelector('.time');editTime(t,te);}}
+    return;
+  }
+  if(sig===keyCfg.next){e.preventDefault();selectNext(1);}
+  else if(sig===keyCfg.prev){e.preventDefault();selectNext(-1);}
+  else if(sig===keyCfg.toggle){e.preventDefault();toggleSelected();}
+  else if(sig===keyCfg.reset){e.preventDefault();resetSelected();}
+  else if(sig===keyCfg.retry){e.preventDefault();retrySelected();}
+  else if(sig===keyCfg.del){e.preventDefault();deleteSelected();}
+  else if(sig===keyCfg.focus){e.preventDefault();addInput.focus();addInput.select();}
+  else if(sig===keyCfg.moveUp){e.preventDefault();moveSelected(-1);}
+  else if(sig===keyCfg.moveDown){e.preventDefault();moveSelected(1);}
+});
+document.getElementById('mOk').addEventListener('click',()=>{document.getElementById('modal').classList.add('hidden');if(delPending){const cb=delPending;delPending=null;cb();}});
+document.getElementById('mCancel').addEventListener('click',()=>{delPending=null;document.getElementById('modal').classList.add('hidden');});
+const helpModal=document.getElementById('helpModal');
+document.getElementById('helpBtn').addEventListener('click',()=>helpModal.classList.remove('hidden'));
+document.getElementById('helpClose').addEventListener('click',()=>helpModal.classList.add('hidden'));
+helpModal.addEventListener('click',e=>{if(e.target===helpModal)helpModal.classList.add('hidden');});
+const setModal=document.getElementById('setModal');
+function renderSetUI(){
+  const body=document.getElementById('setBody');
+  body.innerHTML='';
+  KEY_ITEMS.forEach(it=>{
+    const row=document.createElement('div');
+    row.className='set-row';
+    const span=document.createElement('span');
+    span.textContent=it.label;
+    const btn=document.createElement('button');
+    btn.type='button';btn.className='keybtn'+(capturing===it.f?' capturing':'');
+    btn.textContent=capturing===it.f?'请按键…':fmtSig(keyCfg[it.f]);
+    btn.addEventListener('click',()=>{capturing=capturing===it.f?null:it.f;renderSetUI();});
+    row.appendChild(span);row.appendChild(btn);
+    body.appendChild(row);
+  });
+}
+function handleSetKey(e){
+  if(capturing){
+    e.preventDefault();e.stopPropagation();
+    const sig=keySig(e);
+    if(sig===keyCfg[capturing]){capturing=null;renderSetUI();return;}
+    if(capturing!=='stop'){
+      const clash=KEY_ITEMS.find(it=>it.f!==capturing&&keyCfg[it.f]===sig);
+      if(clash){showModal('按键「'+fmtSig(sig)+'」已被「'+clash.label+'」占用',null,true);return;}
+    }
+    keyCfg[capturing]=sig;saveKeys();capturing=null;renderSetUI();
+    return;
+  }
+  if(e.key==='Escape')setModal.classList.add('hidden');
+}
+document.getElementById('setBtn').addEventListener('click',()=>{capturing=null;renderSetUI();setModal.classList.remove('hidden');});
+document.getElementById('setClose').addEventListener('click',()=>setModal.classList.add('hidden'));
+document.getElementById('setReset').addEventListener('click',()=>{keyCfg=Object.assign({},KEY_CFG_DEFAULT);saveKeys();capturing=null;renderSetUI();});
+setModal.addEventListener('click',e=>{if(e.target===setModal)setModal.classList.add('hidden');});
+window.addEventListener('beforeunload',save);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save();});
+
+// ---------- 启动 ----------
+loadKeys();
+loadRing();
+load();
+renderRingMenu();
+loadCustom();
+if(timers.length&&selectedId===null)selectedId=timers[0].id;
+render();
+</script>
+</body>
+</html>
